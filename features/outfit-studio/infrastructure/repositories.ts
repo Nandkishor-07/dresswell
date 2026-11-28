@@ -1,9 +1,25 @@
-import type { CandidateItem, GenerationSession, GenerationRequest, OutfitCandidate } from "../domain/types";
+
+import type {
+  CandidateItem,
+  GenerationSession,
+  GenerationRequest,
+} from "../domain/types";
 
 export interface GenerationSessionRepository {
-  create(input: Omit<GenerationSession, "id">): Promise<GenerationSession>;
-  findOwnedById(sessionId: string, ownerProfileId: string): Promise<GenerationSession | null>;
-  updateCandidates(sessionId: string, candidates: OutfitCandidate[]): Promise<void>;
+  create(
+    input: Omit<GenerationSession, "id">,
+  ): Promise<GenerationSession>;
+
+  findOwnedById(
+    sessionId: string,
+    ownerProfileId: string,
+  ): Promise<GenerationSession | null>;
+
+  recordCandidateFingerprints(
+    sessionId: string,
+    ownerProfileId: string,
+    fingerprints: string[],
+  ): Promise<void>;
 }
 
 export interface OutfitCandidateSourceRepository {
@@ -14,11 +30,7 @@ export interface OutfitCandidateSourceRepository {
 }
 
 export interface UserProfileRepository {
-  findActiveByAuthUserId(authUserId: string): Promise<{ id: string } | null>;
+  findActiveByAuthUserId(
+    authUserId: string,
+  ): Promise<{ id: string } | null>;
 }
-
-/*
- * Implement these ports with the official MongoDB Node.js driver.
- * Do not expose MongoDB documents directly to the UI.
- * The wardrobe query must always be scoped to the authenticated owner.
- */
