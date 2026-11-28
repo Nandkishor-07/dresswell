@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -18,6 +17,18 @@ export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const closeMenu = () => setMenuOpen(false);
+
+  const isAuthPage = [
+    "/sign-in",
+    "/sign-up",
+    "/forgot-password",
+    "/verify-email",
+    "/reset-password",
+  ].includes(pathname);
+
+  if (isAuthPage) {
+    return null;
+  }
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -73,6 +84,13 @@ export default function SiteHeader() {
           </Link>
 
           <Link
+            href="/sign-up"
+            className="hidden whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.12em] text-charcoal transition-colors hover:text-sage md:inline-flex"
+          >
+            Sign Up
+          </Link>
+
+          <Link
             href="/outfit-studio"
             className="hidden whitespace-nowrap bg-charcoal px-5 py-3.5 text-[10px] font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-sage sm:inline-flex"
           >
@@ -82,7 +100,9 @@ export default function SiteHeader() {
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label={
+              menuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             className="flex h-10 w-10 items-center justify-center border border-charcoal/15 text-charcoal transition-colors hover:bg-sand xl:hidden"
