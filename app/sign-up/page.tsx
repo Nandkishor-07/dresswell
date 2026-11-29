@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -53,8 +52,13 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<"error" | "info">("error");
+  const [messageType, setMessageType] = useState<
+    "error" | "info" | "success"
+  >("error");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const hasMinimumLength = password.length >= 8;
   const hasNumber = /\d/.test(password);
@@ -67,12 +71,16 @@ export default function SignUpPage() {
         ? 2
         : 1;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
 
+    if (isSubmitting) return;
+
     if (!hasMinimumLength || !hasNumber) {
-      setMessage("Password must contain at least 8 characters and 1 numeral.");
+      setMessage(
+        "Password must contain at least 8 characters and 1 numeral."
+      );
       setMessageType("error");
       return;
     }
@@ -84,15 +92,62 @@ export default function SignUpPage() {
     }
 
     if (!agreedToTerms) {
-      setMessage("Please agree to the Terms of Service and Privacy Policy.");
+      setMessage(
+        "Please agree to the Terms of Service and Privacy Policy."
+      );
       setMessageType("error");
       return;
     }
 
-    setMessage(
-      "Your details are validated. Account creation will be enabled when authentication is connected."
-    );
-    setMessageType("info");
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/v1/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setMessage(
+          data.message ||
+            "Unable to create your account. Please try again."
+        );
+
+        setMessageType(data.accountCreated ? "info" : "error");
+        return;
+      }
+
+      setMessage(
+        data.message ||
+          "Your account has been created. Please check your email to verify your account."
+      );
+
+      setMessageType("success");
+      setPassword("");
+      setConfirmPassword("");
+      setAgreedToTerms(false);
+    } catch (error) {
+      console.error("Registration request failed:", error);
+
+      setMessage(
+        "Unable to connect to Dresswell. Please check your internet connection and try again."
+      );
+
+      setMessageType("error");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const strengthBarClass = (index: number) => {
@@ -100,7 +155,9 @@ export default function SignUpPage() {
       return "bg-[#E7E2D9]";
     }
 
-    return passwordStrength === 3 ? "bg-[#596152]" : "bg-[#A58E72]";
+    return passwordStrength === 3
+      ? "bg-[#596152]"
+      : "bg-[#A58E72]";
   };
 
   return (
@@ -149,7 +206,8 @@ export default function SignUpPage() {
                     placeholder="name@domain.com"
                     autoComplete="email"
                     required
-                    className="h-[42px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152] focus:bg-white"
+                    disabled={isSubmitting}
+                    className="h-[42px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152] focus:bg-white disabled:opacity-60"
                   />
 
                   <span
@@ -196,17 +254,22 @@ export default function SignUpPage() {
                     required
                     minLength={8}
                     value={password}
+                    disabled={isSubmitting}
                     onChange={(event) => {
                       setPassword(event.target.value);
                       setMessage("");
                     }}
-                    className="h-[42px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 pr-12 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152] focus:bg-white"
+                    className="h-[42px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 pr-12 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152] focus:bg-white disabled:opacity-60"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() =>
+                      setShowPassword((current) => !current)
+                    }
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A9AAA5] transition-colors hover:text-[#151715]"
                   >
                     <VisibilityIcon visible={showPassword} />
@@ -246,11 +309,12 @@ export default function SignUpPage() {
                     required
                     minLength={8}
                     value={confirmPassword}
+                    disabled={isSubmitting}
                     onChange={(event) => {
                       setConfirmPassword(event.target.value);
                       setMessage("");
                     }}
-                    className="h-[42px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 pr-12 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152] focus:bg-white"
+                    className="h-[42px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 pr-12 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152] focus:bg-white disabled:opacity-60"
                   />
 
                   <button
@@ -276,6 +340,7 @@ export default function SignUpPage() {
                   <input
                     type="checkbox"
                     checked={agreedToTerms}
+                    disabled={isSubmitting}
                     onChange={(event) => {
                       setAgreedToTerms(event.target.checked);
                       setMessage("");
@@ -307,10 +372,13 @@ export default function SignUpPage() {
               {message && (
                 <p
                   role="status"
+                  aria-live="polite"
                   className={`border px-3 py-2.5 text-xs leading-5 ${
                     messageType === "error"
                       ? "border-red-200 bg-red-50 text-red-700"
-                      : "border-[#D8E0CD] bg-[#F3F6EF] text-[#41493B]"
+                      : messageType === "success"
+                        ? "border-[#D8E0CD] bg-[#F3F6EF] text-[#41493B]"
+                        : "border-[#E5DCCB] bg-[#F8F4EC] text-[#66583F]"
                   }`}
                 >
                   {message}
@@ -321,10 +389,16 @@ export default function SignUpPage() {
               <div className="pt-1">
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-3 rounded-[4px] bg-[#292B29] px-6 py-[14px] text-[10px] font-semibold uppercase tracking-[0.12em] text-white shadow-md transition-colors duration-300 hover:bg-[#596152] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#596152] focus-visible:ring-offset-2"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-3 rounded-[4px] bg-[#292B29] px-6 py-[14px] text-[10px] font-semibold uppercase tracking-[0.12em] text-white shadow-md transition-colors duration-300 hover:bg-[#596152] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#596152] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span>Create Account</span>
-                  <ArrowIcon />
+                  <span>
+                    {isSubmitting
+                      ? "Creating Account..."
+                      : "Create Account"}
+                  </span>
+
+                  {!isSubmitting && <ArrowIcon />}
                 </button>
               </div>
             </form>
