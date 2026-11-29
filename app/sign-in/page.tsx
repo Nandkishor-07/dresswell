@@ -3,6 +3,8 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 
 function VisibilityIcon({ visible }: { visible: boolean }) {
   return visible ? (
@@ -33,17 +35,59 @@ function VisibilityIcon({ visible }: { visible: boolean }) {
 }
 
 export default function SignInPage() {
+  const router = useRouter();
+
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState<"error" | "success">("error");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(
-      rememberMe
-        ? "Your details are ready. Login will be enabled after authentication integration."
-        : "Your details are ready. Login will be enabled after authentication integration."
-    );
+
+    if (isSubmitting) return;
+
+    setMessage("");
+    setIsSubmitting(true);
+
+    const formData = new FormData(event.currentTarget);
+
+    const email = String(formData.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+
+    const password = String(formData.get("password") ?? "");
+
+    try {
+      const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+        redirectTo: "/discover",
+      });
+
+      if (!result || result.error || !result.ok) {
+        setMessage(
+          "Unable to sign in. Check your email and password, and make sure your email is verified."
+        );
+        setMessageType("error");
+        return;
+      }
+
+      setMessage("Login successful. Redirecting...");
+      setMessageType("success");
+
+      router.replace(result.url || "/discover");
+      router.refresh();
+    } catch (error) {
+      console.error("Sign-in error:", error);
+
+      setMessage("Something went wrong. Please try again later.");
+      setMessageType("error");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -92,7 +136,8 @@ export default function SignInPage() {
                     placeholder="name@domain.com"
                     autoComplete="email"
                     required
-                    className="h-[48px] w-full bg-transparent px-4 text-[13px] text-[#151715] outline-none placeholder:text-[#B8B8B3]"
+                    disabled={isSubmitting}
+                    className="h-[48px] w-full bg-transparent px-4 text-[13px] text-[#151715] outline-none placeholder:text-[#B8B8B3] disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -114,7 +159,8 @@ export default function SignInPage() {
                     placeholder="••••••••••••"
                     autoComplete="current-password"
                     required
-                    className="h-[48px] w-full bg-transparent px-4 pr-12 text-[13px] text-[#151715] outline-none placeholder:text-[#B8B8B3]"
+                    disabled={isSubmitting}
+                    className="h-[48px] w-full bg-transparent px-4 pr-12 text-[13px] text-[#151715] outline-none placeholder:text-[#B8B8B3] disabled:opacity-60"
                   />
 
                   <button
@@ -123,6 +169,7 @@ export default function SignInPage() {
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
+                    disabled={isSubmitting}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#777A75] transition-colors hover:text-[#151715]"
                   >
                     <VisibilityIcon visible={showPassword} />
@@ -138,9 +185,8 @@ export default function SignInPage() {
                     name="remember"
                     type="checkbox"
                     checked={rememberMe}
-                    onChange={(event) =>
-                      setRememberMe(event.target.checked)
-                    }
+                    onChange={(event) => setRememberMe(event.target.checked)}
+                    disabled={isSubmitting}
                     className="peer sr-only"
                   />
 
@@ -176,7 +222,12 @@ export default function SignInPage() {
               {message && (
                 <p
                   role="status"
-                  className="border border-[#D8E0CD] bg-[#F3F6EF] px-3 py-2.5 text-xs leading-5 text-[#41493B]"
+                  aria-live="polite"
+                  className={`border px-3 py-2.5 text-xs leading-5 ${
+                    messageType === "success"
+                      ? "border-[#D8E0CD] bg-[#F3F6EF] text-[#41493B]"
+                      : "border-red-200 bg-red-50 text-red-700"
+                  }`}
                 >
                   {message}
                 </p>
@@ -186,9 +237,10 @@ export default function SignInPage() {
               <div className="pt-4">
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center rounded-[4px] bg-[#292B29] px-6 py-[14px] text-[11px] font-medium uppercase tracking-[0.12em] text-white shadow-sm transition-colors duration-200 hover:bg-[#596152] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#596152] focus-visible:ring-offset-2"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center rounded-[4px] bg-[#292B29] px-6 py-[14px] text-[11px] font-medium uppercase tracking-[0.12em] text-white shadow-sm transition-colors duration-200 hover:bg-[#596152] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#596152] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Sign In
+                  {isSubmitting ? "Signing In..." : "Sign In"}
                 </button>
               </div>
             </form>

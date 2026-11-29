@@ -1,13 +1,10 @@
-
 import { MongoClient } from "mongodb";
 
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB;
 
 if (!uri || !dbName) {
-  throw new Error(
-    "Missing MONGODB_URI or MONGODB_DB environment variable."
-  );
+  throw new Error("Missing MONGODB_URI or MONGODB_DB environment variable.");
 }
 
 const client = new MongoClient(uri, {
@@ -16,6 +13,56 @@ const client = new MongoClient(uri, {
 });
 
 const indexPlan = [
+  {
+    collection: "users",
+    indexes: [
+      {
+        key: { email: 1 },
+        options: {
+          unique: true,
+          name: "uq_users_email",
+        },
+      },
+    ],
+  },
+  {
+    collection: "verificationTokens",
+    indexes: [
+      {
+        key: { tokenHash: 1 },
+        options: {
+          unique: true,
+          name: "uq_verificationTokens_tokenHash",
+        },
+      },
+      {
+        key: { expiresAt: 1 },
+        options: {
+          expireAfterSeconds: 0,
+          name: "ttl_verificationTokens",
+        },
+      },
+    ],
+  },
+  {
+    collection: "passwordResetTokens",
+    indexes: [
+      {
+        key: { tokenHash: 1 },
+        options: {
+          unique: true,
+          name: "uq_passwordResetTokens_tokenHash",
+        },
+      },
+      {
+        key: { expiresAt: 1 },
+        options: {
+          expireAfterSeconds: 0,
+          name: "ttl_passwordResetTokens",
+        },
+      },
+    ],
+  },
   {
     collection: "userProfiles",
     indexes: [
@@ -262,7 +309,7 @@ async function setupDatabase() {
       for (const index of collectionPlan.indexes) {
         const indexName = await collection.createIndex(
           index.key,
-          index.options
+          index.options,
         );
 
         console.log(`  Created/verified: ${indexName}`);

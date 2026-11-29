@@ -12,10 +12,13 @@
     "db:validate": "node --env-file=.env.local scripts/setup-validation.mjs"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "mongodb": "^7.9.1",
     "next": "16.4.6",
+    "next-auth": "^5.0.0-beta.32",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "resend": "^6.41.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
