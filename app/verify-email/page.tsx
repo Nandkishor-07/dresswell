@@ -1,13 +1,42 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 
+function subscribeToPendingEmail(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function getPendingEmail() {
+  try {
+    return sessionStorage.getItem("dresswell.pendingVerificationEmail") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function getServerPendingEmail() {
+  return "";
+}
+
 export default function VerifyEmailPage() {
+  const pendingEmail = useSyncExternalStore(
+    subscribeToPendingEmail,
+    getPendingEmail,
+    getServerPendingEmail
+  );
+  const [emailOverride, setEmailOverride] = useState<string | null>(null);
+  const email = emailOverride ?? pendingEmail;
   const [countdown, setCountdown] = useState(0);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState<"success" | "error">(
+    "success"
+  );
+  const [isSending, setIsSending] = useState(false);
 
+  // Resend cooldown.
   useEffect(() => {
     if (countdown <= 0) return;
 
@@ -18,15 +47,57 @@ export default function VerifyEmailPage() {
     return () => window.clearTimeout(timer);
   }, [countdown]);
 
-  function handleResend() {
-    if (countdown > 0) return;
+  async function handleResend() {
+    if (countdown > 0 || isSending) return;
 
-    // Frontend demonstration only.
-    // Real verification email delivery will be connected later.
-    setMessage(
-      "The resend interaction is ready. Email delivery will be enabled during authentication integration."
-    );
-    setCountdown(30);
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      setMessage("Please enter the email address you registered with.");
+      setMessageType("error");
+      return;
+    }
+
+    setIsSending(true);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/v1/auth/resend-verification", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: normalizedEmail,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setMessage(
+          data.message ||
+            "Unable to send the verification email. Please try again later."
+        );
+        setMessageType("error");
+        return;
+      }
+
+      setMessage(
+        "If an unverified account exists for this email, a verification email will be sent. Please check your inbox and spam folder."
+      );
+      setMessageType("success");
+      setCountdown(30);
+    } catch (error) {
+      console.error("Resend verification request failed:", error);
+
+      setMessage(
+        "Unable to connect to Dresswell. Please check your internet connection and try again."
+      );
+      setMessageType("error");
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -58,13 +129,7 @@ export default function VerifyEmailPage() {
                   strokeWidth="1.6"
                   aria-hidden="true"
                 >
-                  <rect
-                    x="3"
-                    y="5"
-                    width="18"
-                    height="14"
-                    rx="2"
-                  />
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
                   <path d="m4 7 8 6 8-6" />
                 </svg>
               </div>
@@ -78,12 +143,32 @@ export default function VerifyEmailPage() {
                 registration.
               </p>
 
+              {/* Registered email */}
+              <div className="mt-7">
+                <label
+                  htmlFor="verification-email"
+                  className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#444844]"
+                >
+                  Email Address
+                </label>
+
+                <input
+                  id="verification-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmailOverride(event.target.value)}
+                  placeholder="name@domain.com"
+                  className="h-[46px] w-full rounded-[4px] border border-[#DCD7CE] bg-white px-3 text-[13px] text-[#151715] shadow-sm outline-none transition-colors placeholder:text-[#B8B8B3] focus:border-[#596152]"
+                />
+              </div>
+
               {/* Resend verification */}
-              <div className="mt-8 flex flex-col gap-4">
+              <div className="mt-5 flex flex-col gap-4">
                 <button
                   type="button"
                   onClick={handleResend}
-                  disabled={countdown > 0}
+                  disabled={countdown > 0 || isSending}
                   className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#292B29] px-6 py-3.5 text-[13px] font-medium uppercase tracking-[0.08em] text-white shadow-sm transition-colors duration-200 hover:bg-[#596152] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <svg
@@ -99,16 +184,23 @@ export default function VerifyEmailPage() {
                   </svg>
 
                   <span>
-                    {countdown > 0
-                      ? `Sent. Wait ${countdown}s`
-                      : "Resend Verification Email"}
+                    {isSending
+                      ? "Sending..."
+                      : countdown > 0
+                        ? `Wait ${countdown}s`
+                        : "Resend Verification Email"}
                   </span>
                 </button>
 
                 {message && (
                   <p
                     role="status"
-                    className="border border-[#D8E0CD] bg-[#F3F6EF] px-3 py-3 text-xs leading-5 text-[#41493B]"
+                    aria-live="polite"
+                    className={`border px-3 py-3 text-xs leading-5 ${
+                      messageType === "success"
+                        ? "border-[#D8E0CD] bg-[#F3F6EF] text-[#41493B]"
+                        : "border-red-200 bg-red-50 text-red-700"
+                    }`}
                   >
                     {message}
                   </p>

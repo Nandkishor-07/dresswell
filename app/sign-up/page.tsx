@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function VisibilityIcon({ visible }: { visible: boolean }) {
   return visible ? (
@@ -47,6 +48,7 @@ function ArrowIcon() {
 }
 
 export default function SignUpPage() {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -54,9 +56,9 @@ export default function SignUpPage() {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<
-    "error" | "info" | "success"
-  >("error");
+  const [messageType, setMessageType] = useState<"error" | "info" | "success">(
+    "error",
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -78,9 +80,7 @@ export default function SignUpPage() {
     if (isSubmitting) return;
 
     if (!hasMinimumLength || !hasNumber) {
-      setMessage(
-        "Password must contain at least 8 characters and 1 numeral."
-      );
+      setMessage("Password must contain at least 8 characters and 1 numeral.");
       setMessageType("error");
       return;
     }
@@ -92,9 +92,7 @@ export default function SignUpPage() {
     }
 
     if (!agreedToTerms) {
-      setMessage(
-        "Please agree to the Terms of Service and Privacy Policy."
-      );
+      setMessage("Please agree to the Terms of Service and Privacy Policy.");
       setMessageType("error");
       return;
     }
@@ -118,10 +116,40 @@ export default function SignUpPage() {
 
       const data = await response.json();
 
+      const normalizedEmail = email.trim().toLowerCase();
+
+      // The backend may create the account successfully but fail to
+      // deliver the initial verification email.
+      if (data.accountCreated === true) {
+        sessionStorage.setItem(
+          "dresswell.pendingVerificationEmail",
+          normalizedEmail,
+        );
+
+        router.push("/verify-email");
+        return;
+      }
+
       if (!response.ok) {
         setMessage(
-          data.message ||
-            "Unable to create your account. Please try again."
+          data.message || "Unable to create your account. Please try again.",
+        );
+        setMessageType("error");
+        return;
+      }
+
+      // Preserve the email for the verification page.
+      sessionStorage.setItem(
+        "dresswell.pendingVerificationEmail",
+        normalizedEmail,
+      );
+
+      router.push("/verify-email");
+      return;
+
+      if (!response.ok) {
+        setMessage(
+          data.message || "Unable to create your account. Please try again.",
         );
 
         setMessageType(data.accountCreated ? "info" : "error");
@@ -130,7 +158,7 @@ export default function SignUpPage() {
 
       setMessage(
         data.message ||
-          "Your account has been created. Please check your email to verify your account."
+          "Your account has been created. Please check your email to verify your account.",
       );
 
       setMessageType("success");
@@ -141,7 +169,7 @@ export default function SignUpPage() {
       console.error("Registration request failed:", error);
 
       setMessage(
-        "Unable to connect to Dresswell. Please check your internet connection and try again."
+        "Unable to connect to Dresswell. Please check your internet connection and try again.",
       );
 
       setMessageType("error");
@@ -155,9 +183,7 @@ export default function SignUpPage() {
       return "bg-[#E7E2D9]";
     }
 
-    return passwordStrength === 3
-      ? "bg-[#596152]"
-      : "bg-[#A58E72]";
+    return passwordStrength === 3 ? "bg-[#596152]" : "bg-[#A58E72]";
   };
 
   return (
@@ -264,9 +290,7 @@ export default function SignUpPage() {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setShowPassword((current) => !current)
-                    }
+                    onClick={() => setShowPassword((current) => !current)}
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
@@ -393,9 +417,7 @@ export default function SignUpPage() {
                   className="flex w-full items-center justify-center gap-3 rounded-[4px] bg-[#292B29] px-6 py-[14px] text-[10px] font-semibold uppercase tracking-[0.12em] text-white shadow-md transition-colors duration-300 hover:bg-[#596152] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#596152] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>
-                    {isSubmitting
-                      ? "Creating Account..."
-                      : "Create Account"}
+                    {isSubmitting ? "Creating Account..." : "Create Account"}
                   </span>
 
                   {!isSubmitting && <ArrowIcon />}
