@@ -1,8 +1,25 @@
+
 import { Resend } from "resend";
 
 interface SendVerificationEmailInput {
   email: string;
   token: string;
+}
+
+function getAppUrl(): string {
+  const isProduction = process.env.VERCEL_ENV === "production";
+
+  const appUrl = isProduction
+    ? process.env.APP_URL
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : process.env.APP_URL;
+
+  if (!appUrl) {
+    throw new Error("APP_URL_CONFIGURATION_MISSING");
+  }
+
+  return appUrl;
 }
 
 export async function sendVerificationEmail({
@@ -11,13 +28,13 @@ export async function sendVerificationEmail({
 }: SendVerificationEmailInput): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const emailFrom = process.env.EMAIL_FROM;
-  const appUrl = process.env.APP_URL;
 
-  if (!apiKey || !emailFrom || !appUrl) {
+  if (!apiKey || !emailFrom) {
     console.error("Email configuration is incomplete.");
     throw new Error("EMAIL_CONFIGURATION_MISSING");
   }
 
+  const appUrl = getAppUrl();
   const resend = new Resend(apiKey);
 
   const verificationUrl = new URL(
