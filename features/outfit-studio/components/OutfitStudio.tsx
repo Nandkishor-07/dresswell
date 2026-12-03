@@ -1,11 +1,9 @@
-
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   GenerationMode,
   SourcePreference,
-  OutfitCategory,
 } from "../domain/types";
 
 const occasions = [
@@ -16,17 +14,6 @@ const occasions = [
   { id: "wedding", label: "Wedding" },
   { id: "festival", label: "Festival" },
   { id: "travel", label: "Travel" },
-];
-
-const anchors: { id: OutfitCategory; label: string }[] = [
-  { id: "shirts", label: "Shirts" },
-  { id: "t_shirts", label: "T-Shirts" },
-  { id: "trousers", label: "Trousers" },
-  { id: "knitwear", label: "Knitwear" },
-  { id: "blazers", label: "Blazers" },
-  { id: "outerwear", label: "Outerwear" },
-  { id: "shoes", label: "Shoes" },
-  { id: "accessories", label: "Accessories" },
 ];
 
 const styles = [
@@ -54,6 +41,19 @@ const colors = [
 type CandidateResponse = {
   id: string;
   items: { name: string }[];
+};
+
+type CategoryOption = {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  sortOrder: number;
+};
+
+type CategoriesApiResponse = {
+  success: boolean;
+  data: CategoryOption[];
 };
 
 function Chip({
@@ -131,8 +131,13 @@ export function OutfitStudio() {
 
   const [occasion, setOccasion] = useState("smart_casual");
 
-  const [selectedAnchors, setSelectedAnchors] =
-    useState<OutfitCategory[]>(["shirts", "trousers"]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
+
+  // Category IDs are MongoDB document IDs because the generation API
+  // accepts categoryIds, not the display slugs.
+  const [selectedAnchors, setSelectedAnchors] = useState<string[]>([]);
 
   const [selectedStyles, setSelectedStyles] =
     useState<string[]>(["classic", "quiet_luxury"]);
@@ -149,6 +154,78 @@ export function OutfitStudio() {
 
   const [result, setResult] = useState<string[]>([]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadCategories() {
+      try {
+        setCategoriesLoading(true);
+        setCategoriesError("");
+
+        const response = await fetch("/api/v1/categories", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load categories.");
+        }
+
+        const payload: unknown = await response.json();
+
+        if (
+          !payload ||
+          typeof payload !== "object" ||
+          !(payload as CategoriesApiResponse).success ||
+          !Array.isArray((payload as CategoriesApiResponse).data)
+        ) {
+          throw new Error("The categories API returned an invalid response.");
+        }
+
+        const loadedCategories = (payload as CategoriesApiResponse).data
+          .filter(
+            (category) =>
+              typeof category.id === "string" &&
+              typeof category.name === "string" &&
+              typeof category.slug === "string" &&
+              (category.parentId === null ||
+                typeof category.parentId === "string")
+          )
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+
+        setCategories(loadedCategories);
+
+        // Resolve the default categories to their real database IDs.
+        const defaultIds = loadedCategories
+          .filter((category) =>
+            ["shirts", "trousers"].includes(category.slug)
+          )
+          .map((category) => category.id);
+
+        setSelectedAnchors((current) =>
+          current.length > 0 ? current : defaultIds
+        );
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+
+        setCategoriesError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load categories."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setCategoriesLoading(false);
+        }
+      }
+    }
+
+    void loadCategories();
+
+    return () => controller.abort();
+  }, []);
+
   const modeLabel = useMemo(() => {
     if (mode === "occasion_first") {
       return occasions.find((item) => item.id === occasion)?.label ?? occasion;
@@ -157,17 +234,29 @@ export function OutfitStudio() {
     return selectedAnchors
       .map(
         (id) =>
-          anchors.find((item) => item.id === id)?.label ?? id
+          categories.find((item) => item.id === id)?.name ?? id
       )
       .join(" + ");
-  }, [mode, occasion, selectedAnchors]);
+  }, [mode, occasion, selectedAnchors, categories]);
 
   async function generate() {
     if (busy) return;
 
-    if (mode === "category_first" && selectedAnchors.length === 0) {
-      setNotice("Please select at least one anchor category.");
-      return;
+    if (mode === "category_first") {
+      if (categoriesLoading) {
+        setNotice("Please wait while categories load.");
+        return;
+      }
+
+      if (categoriesError) {
+        setNotice("Categories could not be loaded. Please refresh and try again.");
+        return;
+      }
+
+      if (selectedAnchors.length === 0) {
+        setNotice("Please select at least one anchor category.");
+        return;
+      }
     }
 
     setBusy(true);
@@ -374,22 +463,39 @@ export function OutfitStudio() {
                   The styling engine can add complementary garments.
                 </p>
 
-                <div className="flex flex-wrap gap-2">
-                  {anchors.map((item) => (
-                    <Chip
-                      key={item.id}
-                      label={item.label}
-                      selected={selectedAnchors.includes(item.id)}
-                      onClick={() =>
-                        toggle(
-                          selectedAnchors,
-                          item.id,
-                          setSelectedAnchors
-                        )
-                      }
-                    />
-                  ))}
-                </div>
+                {categoriesLoading ? (
+                  <p className="text-xs text-[#737A69]" role="status">
+                    Loading categories…
+                  </p>
+                ) : categoriesError ? (
+                  <p className="text-xs text-red-700" role="alert">
+                    {categoriesError}
+                  </p>
+                ) : categories.filter((item) => item.parentId !== null).length ===
+                  0 ? (
+                  <p className="text-xs text-[#737A69]">
+                    No clothing categories are available yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {categories
+                      .filter((item) => item.parentId !== null)
+                      .map((item) => (
+                        <Chip
+                          key={item.id}
+                          label={item.name}
+                          selected={selectedAnchors.includes(item.id)}
+                          onClick={() =>
+                            toggle(
+                              selectedAnchors,
+                              item.id,
+                              setSelectedAnchors
+                            )
+                          }
+                        />
+                      ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -516,7 +622,10 @@ export function OutfitStudio() {
                 type="button"
                 disabled={
                   busy ||
-                  (mode === "category_first" && selectedAnchors.length === 0)
+                  (mode === "category_first" &&
+                    (categoriesLoading ||
+                      Boolean(categoriesError) ||
+                      selectedAnchors.length === 0))
                 }
                 onClick={generate}
                 className="w-full rounded-lg bg-[#292A27] px-5 py-3 text-xs font-semibold uppercase tracking-[.14em] text-white transition hover:bg-[#737A69] disabled:cursor-not-allowed disabled:opacity-50"
