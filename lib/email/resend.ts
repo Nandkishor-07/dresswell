@@ -1,4 +1,3 @@
-
 import { Resend } from "resend";
 
 interface SendVerificationEmailInput {
@@ -12,8 +11,8 @@ function getAppUrl(): string {
   const appUrl = isProduction
     ? process.env.APP_URL
     : process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : process.env.APP_URL;
+    ? `https://${process.env.VERCEL_URL}`
+    : process.env.APP_URL;
 
   if (!appUrl) {
     throw new Error("APP_URL_CONFIGURATION_MISSING");
@@ -37,10 +36,7 @@ export async function sendVerificationEmail({
   const appUrl = getAppUrl();
   const resend = new Resend(apiKey);
 
-  const verificationUrl = new URL(
-    "/api/v1/auth/verify-email",
-    appUrl
-  );
+  const verificationUrl = new URL("/api/v1/auth/verify-email", appUrl);
 
   verificationUrl.searchParams.set("token", token);
 
