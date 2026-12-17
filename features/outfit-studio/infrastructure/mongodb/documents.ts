@@ -1,4 +1,3 @@
-
 import type { ObjectId } from "mongodb";
 
 export interface GenerationSessionDocument {
@@ -28,4 +27,74 @@ export interface GenerationSessionDocument {
 
   createdAt: Date;
   expiresAt: Date;
+}
+
+export interface CategoryDocument {
+  _id: ObjectId;
+  name: string;
+  slug: string;
+  parentId: ObjectId | null;
+  status: "active" | "inactive";
+  deletedAt?: Date | null;
+}
+
+export interface TaxonomyValueDocument {
+  _id: ObjectId;
+  groupKey:
+    | "color"
+    | "style"
+    | "occasion"
+    | "fabric"
+    | "fit"
+    | "season";
+  name: string;
+  slug: string;
+  status: "active" | "inactive";
+  deletedAt?: Date | null;
+}
+
+export interface BrandDocument {
+  _id: ObjectId;
+  name: string;
+  status: "active" | "inactive";
+  deletedAt?: Date | null;
+}
+
+export interface GarmentAttributesDocument {
+  colorIds?: ObjectId[];
+  styleIds?: ObjectId[];
+  occasionIds?: ObjectId[];
+  fitIds?: ObjectId[];
+  seasonIds?: ObjectId[];
+  fabricIds?: ObjectId[];
+}
+
+export interface GarmentAssetsDocument {
+  primaryImageUrl?: string | null;
+  garment3DAssetUrl?: string | null;
+}
+
+export interface ProductCandidateDocument {
+  _id: ObjectId;
+  name: string;
+  slug: string;
+  categoryId: ObjectId;
+  brandId?: ObjectId | null;
+  attributes?: GarmentAttributesDocument;
+  assets?: GarmentAssetsDocument;
+  publicationStatus: "draft" | "published" | "archived";
+  status: "active" | "inactive";
+  deletedAt?: Date | null;
+}
+
+export interface WardrobeCandidateDocument {
+  _id: ObjectId;
+  userId: ObjectId;
+  name: string;
+  categoryId: ObjectId;
+  brandId?: ObjectId | null;
+  attributes?: GarmentAttributesDocument;
+  assets?: GarmentAssetsDocument;
+  status: "active" | "inactive";
+  deletedAt?: Date | null;
 }
