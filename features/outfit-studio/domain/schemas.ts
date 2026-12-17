@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 const idArray = z
@@ -6,7 +5,7 @@ const idArray = z
     z.string()
       .trim()
       .min(1, "ID cannot be empty")
-      .max(128, "ID is too long")
+      .max(128, "ID is too long"),
   )
   .max(40, "Too many values selected");
 
@@ -38,9 +37,11 @@ export const generationRequestSchema = z
         fitIds: idArray,
         seasonIds: idArray,
         brandIds: idArray,
-        categoryIds: z
-          .array(outfitCategorySchema)
-          .max(10),
+
+        // These are MongoDB category IDs from the UI.
+        // The API resolves them to OutfitCategory keys.
+        categoryIds: idArray.max(10),
+
         fabricIds: idArray,
       })
       .strict(),
@@ -76,7 +77,8 @@ export const generationRequestSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["criteria", "categoryIds"],
-        message: "Select at least one anchor category for Category First.",
+        message:
+          "Select at least one anchor category for Category First.",
       });
     }
   });
